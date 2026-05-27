@@ -1,0 +1,655 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+<title>Pharmacy OCR — AI Vision Test</title>
+<style>
+@import url('https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600&family=IBM+Plex+Sans:wght@400;500;700&display=swap');
+
+*, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+:root {
+  --bg: #f5f0e8;
+  --surface: #ffffff;
+  --surface2: #ede8de;
+  --border: #d4cfc4;
+  --ink: #1a1814;
+  --ink2: #5a5650;
+  --accent: #c8522a;
+  --accent2: #2a7c52;
+  --accent3: #2952c8;
+  --warn: #c8522a;
+  --radius: 6px;
+}
+
+body {
+  background: var(--bg);
+  color: var(--ink);
+  font-family: 'IBM Plex Sans', sans-serif;
+  min-height: 100vh;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+}
+
+/* Grid texture */
+body::before {
+  content: '';
+  position: fixed;
+  inset: 0;
+  background-image: 
+    linear-gradient(rgba(26,24,20,0.04) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(26,24,20,0.04) 1px, transparent 1px);
+  background-size: 24px 24px;
+  pointer-events: none;
+  z-index: 0;
+}
+
+header {
+  width: 100%;
+  position: relative;
+  z-index: 1;
+  border-bottom: 2px solid var(--ink);
+  background: var(--ink);
+  color: var(--bg);
+  padding: 14px 20px 12px;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.logo-mark {
+  width: 32px; height: 32px;
+  border: 2px solid var(--accent);
+  border-radius: 4px;
+  display: flex; align-items: center; justify-content: center;
+  font-family: 'IBM Plex Mono', monospace;
+  font-size: 0.65rem;
+  font-weight: 600;
+  color: var(--accent);
+  letter-spacing: 0.05em;
+  flex-shrink: 0;
+}
+
+.header-text h1 {
+  font-family: 'IBM Plex Mono', monospace;
+  font-size: 0.85rem;
+  font-weight: 600;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--bg);
+}
+
+.header-text p {
+  font-size: 0.6rem;
+  color: rgba(245,240,232,0.5);
+  letter-spacing: 0.05em;
+  margin-top: 1px;
+  font-family: 'IBM Plex Mono', monospace;
+}
+
+.ai-badge {
+  margin-left: auto;
+  background: var(--accent);
+  color: white;
+  font-family: 'IBM Plex Mono', monospace;
+  font-size: 0.55rem;
+  font-weight: 600;
+  letter-spacing: 0.1em;
+  padding: 3px 8px;
+  border-radius: 3px;
+  text-transform: uppercase;
+}
+
+main {
+  width: 100%;
+  max-width: 700px;
+  padding: 20px 16px 40px;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  position: relative;
+  z-index: 1;
+}
+
+/* Camera */
+.camera-section {
+  background: var(--ink);
+  border-radius: var(--radius);
+  overflow: hidden;
+  border: 2px solid var(--ink);
+  position: relative;
+}
+
+.camera-header {
+  padding: 8px 12px;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  border-bottom: 1px solid rgba(255,255,255,0.1);
+}
+
+.rec-dot {
+  width: 7px; height: 7px;
+  border-radius: 50%;
+  background: #555;
+}
+.rec-dot.live { background: var(--accent); animation: blink 1s infinite; }
+@keyframes blink { 0%,100%{opacity:1} 50%{opacity:0.3} }
+
+.cam-status {
+  font-family: 'IBM Plex Mono', monospace;
+  font-size: 0.6rem;
+  color: rgba(255,255,255,0.4);
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+.cam-status.live { color: rgba(255,255,255,0.8); }
+
+.video-wrap {
+  position: relative;
+  aspect-ratio: 4/3;
+  background: #0a0a0a;
+}
+
+#video {
+  width: 100%; height: 100%;
+  object-fit: cover;
+  display: block;
+}
+
+/* Crosshair overlay */
+.crosshair {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  display: none;
+}
+.crosshair.visible { display: block; }
+.crosshair::before {
+  content: '';
+  position: absolute;
+  top: 50%; left: 10%;
+  right: 10%;
+  height: 1px;
+  background: rgba(200,82,42,0.5);
+  transform: translateY(-50%);
+}
+.crosshair::after {
+  content: '';
+  position: absolute;
+  left: 50%; top: 10%;
+  bottom: 10%;
+  width: 1px;
+  background: rgba(200,82,42,0.5);
+  transform: translateX(-50%);
+}
+
+/* Corner brackets */
+.corner { position: absolute; width: 20px; height: 20px; pointer-events: none; display: none; }
+.corner.visible { display: block; }
+.corner-tl { top: 12px; left: 12px; border-top: 2px solid var(--accent); border-left: 2px solid var(--accent); }
+.corner-tr { top: 12px; right: 12px; border-top: 2px solid var(--accent); border-right: 2px solid var(--accent); }
+.corner-bl { bottom: 12px; left: 12px; border-bottom: 2px solid var(--accent); border-left: 2px solid var(--accent); }
+.corner-br { bottom: 12px; right: 12px; border-bottom: 2px solid var(--accent); border-right: 2px solid var(--accent); }
+
+#canvas { display: none; }
+
+/* Buttons */
+.btn-row { display: flex; gap: 10px; }
+
+.btn {
+  flex: 1;
+  padding: 13px 16px;
+  border-radius: var(--radius);
+  border: 2px solid;
+  font-family: 'IBM Plex Mono', monospace;
+  font-size: 0.72rem;
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  cursor: pointer;
+  transition: all 0.12s;
+  display: flex; align-items: center; justify-content: center; gap: 8px;
+}
+
+.btn-outline {
+  background: transparent;
+  border-color: var(--ink);
+  color: var(--ink);
+}
+.btn-outline:hover { background: var(--ink); color: var(--bg); }
+
+.btn-primary {
+  background: var(--accent);
+  border-color: var(--accent);
+  color: white;
+  box-shadow: 3px 3px 0 rgba(200,82,42,0.3);
+}
+.btn-primary:hover { transform: translate(-1px,-1px); box-shadow: 4px 4px 0 rgba(200,82,42,0.3); }
+.btn-primary:active { transform: translate(1px,1px); box-shadow: 1px 1px 0 rgba(200,82,42,0.3); }
+.btn-primary:disabled { background: var(--border); border-color: var(--border); color: var(--ink2); box-shadow: none; cursor: not-allowed; transform: none; }
+
+/* Processing indicator */
+.processing {
+  display: none;
+  align-items: center;
+  gap: 10px;
+  padding: 12px 14px;
+  background: var(--surface);
+  border: 2px solid var(--ink);
+  border-radius: var(--radius);
+  font-family: 'IBM Plex Mono', monospace;
+  font-size: 0.7rem;
+  color: var(--ink2);
+}
+.processing.visible { display: flex; }
+
+.spinner {
+  width: 16px; height: 16px;
+  border: 2px solid var(--border);
+  border-top-color: var(--accent);
+  border-radius: 50%;
+  animation: spin 0.7s linear infinite;
+  flex-shrink: 0;
+}
+@keyframes spin { to { transform: rotate(360deg); } }
+
+/* Result card */
+.result-card {
+  display: none;
+  background: var(--surface);
+  border: 2px solid var(--ink);
+  border-radius: var(--radius);
+  overflow: hidden;
+  box-shadow: 4px 4px 0 var(--ink);
+}
+.result-card.visible { display: block; }
+
+.result-card-header {
+  background: var(--ink);
+  color: var(--bg);
+  padding: 8px 14px;
+  font-family: 'IBM Plex Mono', monospace;
+  font-size: 0.6rem;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  display: flex; align-items: center; justify-content: space-between;
+}
+
+.result-ok { color: #6fcf97; }
+.result-err { color: var(--accent); }
+
+.result-body { padding: 14px; }
+
+/* Fields */
+.field {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  padding: 10px 0;
+  border-bottom: 1px solid var(--border);
+}
+.field:last-child { border-bottom: none; padding-bottom: 0; }
+.field:first-child { padding-top: 0; }
+
+.field-label {
+  font-family: 'IBM Plex Mono', monospace;
+  font-size: 0.55rem;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: var(--ink2);
+}
+
+.field-value {
+  font-size: 1rem;
+  font-weight: 700;
+  color: var(--ink);
+  line-height: 1.3;
+}
+
+.field-value.medicine { font-size: 1.15rem; color: var(--accent); }
+.field-value.small { font-size: 0.82rem; font-weight: 400; }
+
+/* Preview thumbnail */
+.preview-thumb {
+  display: none;
+  width: 72px; height: 54px;
+  object-fit: cover;
+  border-radius: 3px;
+  border: 1px solid var(--border);
+  float: right;
+  margin-left: 10px;
+}
+.preview-thumb.visible { display: block; }
+
+/* Raw text toggle */
+.raw-toggle {
+  font-family: 'IBM Plex Mono', monospace;
+  font-size: 0.6rem;
+  color: var(--accent3);
+  cursor: pointer;
+  text-decoration: underline;
+  text-underline-offset: 2px;
+  background: none; border: none; padding: 0;
+  letter-spacing: 0.04em;
+}
+
+.raw-text {
+  display: none;
+  margin-top: 10px;
+  padding: 10px;
+  background: var(--surface2);
+  border-radius: 4px;
+  font-family: 'IBM Plex Mono', monospace;
+  font-size: 0.68rem;
+  line-height: 1.6;
+  color: var(--ink2);
+  white-space: pre-wrap;
+  word-break: break-word;
+  border: 1px solid var(--border);
+}
+.raw-text.visible { display: block; }
+
+/* Error */
+.error-box {
+  display: none;
+  padding: 12px 14px;
+  background: rgba(200,82,42,0.08);
+  border: 2px solid var(--accent);
+  border-radius: var(--radius);
+  font-size: 0.72rem;
+  color: var(--accent);
+  font-family: 'IBM Plex Mono', monospace;
+}
+.error-box.visible { display: block; }
+
+/* Info */
+.info-row {
+  display: flex; gap: 8px;
+  padding: 10px 12px;
+  background: rgba(41,82,200,0.06);
+  border: 1px solid rgba(41,82,200,0.2);
+  border-radius: var(--radius);
+  font-size: 0.65rem;
+  color: var(--ink2);
+  line-height: 1.6;
+  align-items: flex-start;
+}
+.info-icon { font-size: 0.9rem; flex-shrink: 0; margin-top: 1px; }
+
+/* Section label */
+.section-label {
+  font-family: 'IBM Plex Mono', monospace;
+  font-size: 0.58rem;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: var(--ink2);
+  padding-bottom: 4px;
+  border-bottom: 1px solid var(--border);
+}
+</style>
+</head>
+<body>
+
+<header>
+  <div class="logo-mark">Rx</div>
+  <div class="header-text">
+    <h1>Pharmacy Vision Test</h1>
+    <p>Claude AI · Medicine Label Reader</p>
+  </div>
+  <div class="ai-badge">AI Powered</div>
+</header>
+
+<main>
+
+  <div class="camera-section">
+    <div class="camera-header">
+      <div class="rec-dot" id="recDot"></div>
+      <div class="cam-status" id="camStatus">Camera off</div>
+    </div>
+    <div class="video-wrap">
+      <video id="video" autoplay playsinline muted></video>
+      <canvas id="canvas"></canvas>
+      <div class="crosshair" id="crosshair"></div>
+      <div class="corner corner-tl" id="ctl"></div>
+      <div class="corner corner-tr" id="ctr"></div>
+      <div class="corner corner-bl" id="cbl"></div>
+      <div class="corner corner-br" id="cbr"></div>
+    </div>
+  </div>
+
+  <div class="btn-row">
+    <button class="btn btn-outline" id="startBtn" onclick="startCamera()">▶ Start Camera</button>
+    <button class="btn btn-primary" id="scanBtn" onclick="scanMedicine()" disabled>⬤ Scan Medicine</button>
+  </div>
+
+  <div class="processing" id="processing">
+    <div class="spinner"></div>
+    <span id="processingMsg">Sending to Claude AI...</span>
+  </div>
+
+  <div class="error-box" id="errorBox"></div>
+
+  <div class="result-card" id="resultCard">
+    <div class="result-card-header">
+      <span>AI Vision Result</span>
+      <span id="resultStatus" class="result-ok">✓ Identified</span>
+    </div>
+    <div class="result-body">
+      <img id="previewThumb" class="preview-thumb" />
+      <div class="field">
+        <div class="field-label">Medicine Name</div>
+        <div class="field-value medicine" id="rName">—</div>
+      </div>
+      <div class="field">
+        <div class="field-label">Composition / Salt</div>
+        <div class="field-value small" id="rComposition">—</div>
+      </div>
+      <div class="field">
+        <div class="field-label">Strength / Dosage</div>
+        <div class="field-value" id="rStrength">—</div>
+      </div>
+      <div class="field">
+        <div class="field-label">Manufacturer</div>
+        <div class="field-value small" id="rMfr">—</div>
+      </div>
+      <div class="field">
+        <div class="field-label">Pack / Form</div>
+        <div class="field-value small" id="rPack">—</div>
+      </div>
+      <div class="field">
+        <div class="field-label">Other Info Visible</div>
+        <div class="field-value small" id="rOther">—</div>
+      </div>
+      <div style="margin-top:10px">
+        <button class="raw-toggle" onclick="toggleRaw()">Show raw AI response ↓</button>
+        <div class="raw-text" id="rawText"></div>
+      </div>
+    </div>
+  </div>
+
+  <div class="info-row">
+    <div class="info-icon">ℹ</div>
+    <div>Start camera → hold medicine strip or box steady in good light → tap <strong>Scan Medicine</strong>. Claude AI will identify the name, composition, strength and manufacturer accurately.</div>
+  </div>
+
+</main>
+
+<script>
+let stream = null;
+
+async function startCamera() {
+  const btn = document.getElementById('startBtn');
+  const scanBtn = document.getElementById('scanBtn');
+  try {
+    stream = await navigator.mediaDevices.getUserMedia({
+      video: { facingMode: { ideal: 'environment' }, width: { ideal: 1920 }, height: { ideal: 1080 } }
+    });
+    const video = document.getElementById('video');
+    video.srcObject = stream;
+    await video.play();
+
+    btn.textContent = '■ Stop';
+    btn.onclick = stopCamera;
+    btn.classList.remove('btn-outline');
+    btn.classList.add('btn-outline');
+    btn.style.borderColor = '#c8522a';
+    btn.style.color = '#c8522a';
+
+    scanBtn.disabled = false;
+
+    document.getElementById('recDot').classList.add('live');
+    document.getElementById('camStatus').textContent = 'Live — rear camera';
+    document.getElementById('camStatus').classList.add('live');
+    ['crosshair','ctl','ctr','cbl','cbr'].forEach(id => document.getElementById(id).classList.add('visible'));
+    showError('');
+  } catch(e) {
+    showError('Camera error: ' + e.message);
+  }
+}
+
+function stopCamera() {
+  if (stream) { stream.getTracks().forEach(t => t.stop()); stream = null; }
+  const btn = document.getElementById('startBtn');
+  btn.textContent = '▶ Start Camera';
+  btn.onclick = startCamera;
+  btn.style.borderColor = '';
+  btn.style.color = '';
+  document.getElementById('scanBtn').disabled = true;
+  document.getElementById('recDot').classList.remove('live');
+  document.getElementById('camStatus').textContent = 'Camera off';
+  document.getElementById('camStatus').classList.remove('live');
+  ['crosshair','ctl','ctr','cbl','cbr'].forEach(id => document.getElementById(id).classList.remove('visible'));
+}
+
+async function scanMedicine() {
+  const video = document.getElementById('video');
+  const canvas = document.getElementById('canvas');
+  const scanBtn = document.getElementById('scanBtn');
+
+  // Capture frame
+  canvas.width = video.videoWidth || 1280;
+  canvas.height = video.videoHeight || 720;
+  canvas.getContext('2d').drawImage(video, 0, 0);
+  const dataURL = canvas.toDataURL('image/jpeg', 0.92);
+  const base64 = dataURL.split(',')[1];
+
+  // Show thumbnail
+  const thumb = document.getElementById('previewThumb');
+  thumb.src = dataURL;
+  thumb.classList.add('visible');
+
+  scanBtn.disabled = true;
+  document.getElementById('resultCard').classList.remove('visible');
+  showError('');
+  showProcessing('Sending to Claude AI vision...');
+
+  try {
+    const response = await fetch('https://pharmacy-proxy.sensibullpremium.workers.dev/', {
+      method: 'POST',
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        model: 'claude-sonnet-4-20250514',
+        max_tokens: 1000,
+        messages: [{
+          role: 'user',
+          content: [
+            {
+              type: 'image',
+              source: { type: 'base64', media_type: 'image/jpeg', data: base64 }
+            },
+            {
+              type: 'text',
+              text: `You are a pharmacy assistant. Look at this medicine label/strip/box image and extract the following information. Return ONLY a JSON object with these exact keys, no other text:
+{
+  "medicine_name": "brand name of medicine",
+  "composition": "active ingredient / salt name",
+  "strength": "dosage strength e.g. 500mg, 10mg/5ml",
+  "manufacturer": "company name",
+  "pack_form": "e.g. 10 tablets, 30ml syrup, strip of 10",
+  "other_info": "any other relevant info like MRP, batch, expiry if visible",
+  "readable": true or false (whether label was clearly readable)
+}`
+            }
+          ]
+        }]
+      })
+    });
+
+    hideProcessing();
+
+    if (!response.ok) {
+      const err = await response.json();
+      throw new Error(err.error?.message || 'API error ' + response.status);
+    }
+
+    const data = await response.json();
+    const rawText = data.content?.[0]?.text || '';
+    document.getElementById('rawText').textContent = rawText;
+
+    // Parse JSON from response
+    let result;
+    try {
+      const clean = rawText.replace(/```json|```/g, '').trim();
+      result = JSON.parse(clean);
+    } catch(e) {
+      // Try extracting JSON block
+      const match = rawText.match(/\{[\s\S]*\}/);
+      if (match) result = JSON.parse(match[0]);
+      else throw new Error('Could not parse AI response');
+    }
+
+    // Display results
+    document.getElementById('rName').textContent = result.medicine_name || '—';
+    document.getElementById('rComposition').textContent = result.composition || '—';
+    document.getElementById('rStrength').textContent = result.strength || '—';
+    document.getElementById('rMfr').textContent = result.manufacturer || '—';
+    document.getElementById('rPack').textContent = result.pack_form || '—';
+    document.getElementById('rOther').textContent = result.other_info || '—';
+
+    const statusEl = document.getElementById('resultStatus');
+    if (result.readable === false) {
+      statusEl.textContent = '⚠ Low quality image';
+      statusEl.className = 'result-err';
+    } else {
+      statusEl.textContent = '✓ Identified';
+      statusEl.className = 'result-ok';
+    }
+
+    document.getElementById('resultCard').classList.add('visible');
+
+  } catch(e) {
+    hideProcessing();
+    showError('Error: ' + e.message);
+  }
+
+  scanBtn.disabled = false;
+}
+
+function toggleRaw() {
+  const el = document.getElementById('rawText');
+  const btn = document.querySelector('.raw-toggle');
+  if (el.classList.toggle('visible')) {
+    btn.textContent = 'Hide raw AI response ↑';
+  } else {
+    btn.textContent = 'Show raw AI response ↓';
+  }
+}
+
+function showProcessing(msg) {
+  document.getElementById('processingMsg').textContent = msg;
+  document.getElementById('processing').classList.add('visible');
+}
+function hideProcessing() {
+  document.getElementById('processing').classList.remove('visible');
+}
+function showError(msg) {
+  const el = document.getElementById('errorBox');
+  if (msg) { el.textContent = msg; el.classList.add('visible'); }
+  else { el.classList.remove('visible'); }
+}
+</script>
+</body>
+</html>
