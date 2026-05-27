@@ -598,7 +598,7 @@ async function scanMedicine() {
       // Try extracting JSON block
       const match = rawText.match(/\{[\s\S]*\}/);
       if (match) result = JSON.parse(match[0]);
-      else throw new Error('Could not parse AI response');
+      else throw new Error('Raw response: ' + rawText.substring(0, 200));
     }
 
     // Display results
